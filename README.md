@@ -164,7 +164,7 @@ curl -H 'Host: my-function-3be52906-7.private.telnyxcompute.com' http://172.27.0
 
 Combine it with `private = true` to serve only the network.
 
-To call it by name from a laptop, add a DNS server to the network, then the laptop as a WireGuard peer. `peer create` writes a ready `wg-quick` config with the private key, routes and DNS server:
+To call it by name from a laptop, add a DNS server to the network, then the laptop as a WireGuard peer. If the interface is still applying a change, `peer create` waits up to 30 minutes for it to be ready. It then writes a `wg-quick` config with the private key, routes and DNS server:
 
 ```bash
 telnyx-edge network dns create <network> --region <code> --wait
@@ -437,6 +437,8 @@ The auth key is never a flag value, so it stays out of your shell history and pr
 
 A tunnel exposes a service running on your machine to a function, without opening an inbound port or running as root. The CLI keeps an outbound connection to a Telnyx relay; when traffic reaches an address you have routed to the tunnel, the relay carries it back down that connection and the CLI dials the address on your machine.
 
+**Supported protocols:** TCP, UDP, and ICMP. TCP and UDP connections are forwarded transparently. ICMP echo (ping) is forwarded so functions can check host reachability. On Linux, ICMP works without elevated privileges when the system's `ping_group_range` covers your user; on macOS, `tunnel run` needs `sudo` for ICMP.
+
 ```bash
 # 1. Create a tunnel and copy its token (shown once)
 telnyx-edge tunnel create chicago-dc
@@ -495,6 +497,14 @@ telnyx-edge sandbox-cpu terminate job --yes
 ```
 
 A sandbox is terminated after 300 seconds unless you pass `--timeout` or `--no-timeout` to `create`. Run `telnyx-edge sandbox-cpu --help` for every command, and see the [Agent Sandboxes documentation](https://developers.telnyx.com/docs/edge-compute/sandboxes) for the full reference.
+
+Where Sandbox Tunnel is available (Preview), pass `--private-network <uuid>` to `sandbox-cpu create`, `batch`, or `fork` to reach private IPv4 addresses routed through your organization's Telnyx Tunnel over TCP. This does not change internet egress policy.
+
+`get` shows the applied Network ID and its status (`active` or `refused`). Forks and sandboxes created from a snapshot inherit the Network unless you supply another ID or `--private-network none`. To attach, replace or detach on an existing sandbox, use `sandbox-cpu network set <ref> --egress <mode> --private-network <uuid|none>` and restate any `--allow-out` entries you want to keep. A running sandbox applies the change asynchronously.
+
+The CPU sandbox CLI quotes displayed text that contains non-printable characters (tabs stay literal in log lines). JSON uses ASCII escapes without changing decoded log objects or API error fields. Locally generated diagnostics are CLI messages, not API fields. Raw `api` responses without `--json`, file transfers, and attached process output without `--json` carry bytes unchanged; redirect them if you don't trust their contents.
+
+For safe live log output, use `sandbox-cpu logs <ref> --follow --json`. The raw `api` command's `--json` mode accepts JSON responses up to 8 MiB, not live streams.
 
 ### **KV Storage (Key-Value Storage)**
 
