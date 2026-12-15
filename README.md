@@ -168,6 +168,9 @@ To call it by name from a laptop, add a DNS server to the network, then the lapt
 
 ```bash
 telnyx-edge network dns create <network> --region <code> --wait
+telnyx-edge network dns create <network> --region <code> --forward-zone corp.internal=10.60.0.53 --wait
+telnyx-edge network dns forward-zone add <name|id> lan.internal=10.61.0.53 --wait
+telnyx-edge network dns forward-zone remove <name|id> lan.internal --wait
 telnyx-edge network peer create <interface> laptop        # writes ./laptop.conf (0600)
 wg-quick up ./laptop.conf
 curl http://my-function-3be52906-7.private.telnyxcompute.com/
@@ -502,6 +505,8 @@ Where Sandbox Tunnel is available (Preview), pass `--private-network <uuid>` to 
 
 `get` shows the applied Network ID and its status (`active` or `refused`). Forks and sandboxes created from a snapshot inherit the Network unless you supply another ID or `--private-network none`. To attach, replace or detach on an existing sandbox, use `sandbox-cpu network set <ref> --egress <mode> --private-network <uuid|none>` and restate any `--allow-out` entries you want to keep. A running sandbox applies the change asynchronously.
 
+Pass `--auto-resume` to `sandbox-cpu create`, `batch` or `update` and a paused sandbox wakes when a request reaches one of its ports; the request is served once the sandbox runs. Each wake counts against your organization's concurrent sandboxes, and when the sandbox's port traffic is public anyone with its URL can wake it. `update <ref> --auto-resume=false` turns it off. A sandbox created from a snapshot keeps its source's setting.
+
 The CPU sandbox CLI quotes displayed text that contains non-printable characters (tabs stay literal in log lines). JSON uses ASCII escapes without changing decoded log objects or API error fields. Locally generated diagnostics are CLI messages, not API fields. Raw `api` responses without `--json`, file transfers, and attached process output without `--json` carry bytes unchanged; redirect them if you don't trust their contents.
 
 For safe live log output, use `sandbox-cpu logs <ref> --follow --json`. The raw `api` command's `--json` mode accepts JSON responses up to 8 MiB, not live streams.
@@ -565,10 +570,11 @@ SQL databases give your functions a real SQLite database at the edge. Create a d
 # List all SQL databases
 telnyx-edge storage sqldb list
 
-# Create a new database
+# Create a new database (in the default region, or pick one with --region)
 telnyx-edge storage sqldb create --name my-app-db
+telnyx-edge storage sqldb create --name my-eu-db --region eu-west-1
 
-# Get details of a specific database
+# Get details of a specific database, including its region and storage region ("-" = platform default)
 telnyx-edge storage sqldb get <database-id>
 
 # Delete a database
@@ -800,7 +806,7 @@ telnyx-edge actors list
 # Inspect one type
 telnyx-edge actors inspect ChatRoom
 
-# List a type's persisted instances (metadata only, no stored values)
+# List a type's persisted instances (metadata only, no stored values) and the region holding each one's state
 telnyx-edge actors instances ChatRoom
 
 # Recent request, resource, and storage metrics for a type (storage is the type's
